@@ -1,5 +1,15 @@
 import {expect,test} from '@playwright/test';
 
+// next dev compiles the protected dynamic destination independently of the
+// reader fixture. Finish that one-time work before timing the actual click.
+// A missing company session must still yield the real protected 404 page.
+test.beforeAll(async({request})=>{
+ test.setTimeout(60000);
+ const destination=await request.get('/design-preview/fumadocs-reader/example-password',{timeout:60000});
+ expect(destination.status()).toBe(404);
+ expect(await destination.text()).toContain('没有找到这个页面');
+});
+
 test('Fumadocs confirms a delayed navigation on the clicked link while the current page stays usable',async({page},info)=>{
  test.setTimeout(60000);
  await page.goto('/design-preview/fumadocs-reader');
