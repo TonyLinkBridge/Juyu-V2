@@ -360,3 +360,7 @@
 
 /* Match the existing JUYU strong-red quote palette in all reading copies. */
 [data-fumadocs-blocknote-reader] .bn-block-content[data-content-type='quote'][data-background-color='red'] { background-color:#ae2832!important;color:#fff!important; }
+
+/* The server copy and nested full-HTML exports retain authored whitespace too. */
+.fumadocs-blocknote-server :is(p,li,td,th,h2,h3,h4,h5,h6),
+[data-fumadocs-blocknote-static] .bn-inline-content { white-space:pre-wrap; }

@@ -4,12 +4,13 @@ import {annotationText} from '../../editor/annotation';
 import {inlineEmbed} from '../../editor/inline-embed';
 import {ReaderIcon} from '../../reader/icons';
 import {mediaAssetUrl} from '../../history/paths';
+import {displayInlineLines,hasTrailingLineBreak} from '../../fumadocs/paragraphs';
 import {mathMarkup} from '../../science/model';
 import {InlineAnnotation} from './InlineAnnotation';
 /* eslint-disable @next/next/no-img-element -- session-protected inline assets use the private endpoint. */
 export const structuredStyle=(p:{textColor?:string;backgroundColor?:string;textAlignment?:CSSProperties['textAlign']}):CSSProperties=>({...screenInlineStyle(p),textAlign:p.textAlignment} as CSSProperties);
-export function StructuredInline({content,documentId,revision,admin=false,locale='zh-CN'}:{content:EditorInline[];documentId?:string;revision?:number;admin?:boolean;locale?:'zh-CN'|'en'}){
- return content.map((inline,index)=>{
+export function StructuredInline({content,documentId,revision,admin=false,locale='zh-CN',preserveTrailingLine=false}:{preserveTrailingLine?:boolean;content:EditorInline[];documentId?:string;revision?:number;admin?:boolean;locale?:'zh-CN'|'en'}){
+ return <>{displayInlineLines(content).map((inline,index)=>{
   if(inline.type==='link'){
    const note=annotationText(inline.href),embed=inlineEmbed(inline.href);
    if(note)return <InlineAnnotation key={index} note={note}><StructuredInline content={inline.content} documentId={documentId} revision={revision} admin={admin} locale={locale}/></InlineAnnotation>;
@@ -20,6 +21,11 @@ export function StructuredInline({content,documentId,revision,admin=false,locale
   }
   let node:ReactNode=inline.text;
   if(inline.styles.code)node=<code>{node}</code>;if(inline.styles.bold)node=<strong>{node}</strong>;if(inline.styles.italic)node=<em>{node}</em>;if(inline.styles.underline)node=<u>{node}</u>;if(inline.styles.strike)node=<s>{node}</s>;
-  return <span key={index} style={structuredStyle(inline.styles)}>{node}</span>;
- });
+  return <span key={index} style={{...structuredStyle(inline.styles),whiteSpace:'pre-wrap'}}>{node}</span>;
+ })}{preserveTrailingLine&&hasTrailingLineBreak(content)&&<br data-reader-trailing-break=""/>}</>;
+}
+
+/** Legacy plain-text bodies share the same whitespace rules as rich paragraphs. */
+export function PlainReaderText({text}:{text:string}){
+ return <StructuredInline preserveTrailingLine content={[{type:'text',text,styles:{}}]}/>;
 }

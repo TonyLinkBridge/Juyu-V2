@@ -5,7 +5,7 @@ import {StructuredInline,structuredStyle} from '../reader-support/StructuredInli
 function cells(items:VisibleReferenceCell[],locale:'zh-CN'|'en'){
  return items.map(({cell,column,rowSpan,colSpan,header})=>{
   const Tag=header?'th':'td';
-  return <Tag key={column} rowSpan={rowSpan} colSpan={colSpan} style={structuredStyle(cell.props)}><StructuredInline content={cell.content} locale={locale}/></Tag>;
+  return <Tag key={column} rowSpan={rowSpan} colSpan={colSpan} style={structuredStyle(cell.props)}><StructuredInline preserveTrailingLine content={cell.content} locale={locale}/></Tag>;
  });
 }
 export function NativeReferenceTable({table,indices,number,locale='zh-CN'}:{table:ReferenceTableData;indices:number[];number:number;locale?:'zh-CN'|'en'}){

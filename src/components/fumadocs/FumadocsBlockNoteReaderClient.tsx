@@ -22,7 +22,7 @@ import defaultMdxComponents from 'fumadocs-ui/mdx';
 import {useTheme} from 'fumadocs-ui/provider/base';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {normalizeEditorBlocks,type EditorBlock,type EditorInline} from '../../editor/document';
-import {isEmptyPublishedParagraph} from '../../fumadocs/paragraphs';
+import {displayInlineLines,hasTrailingLineBreak,isEmptyPublishedParagraph} from '../../fumadocs/paragraphs';
 import {inlineText,screenInlineStyle} from '../../editor/inline';
 import {inlineEmbed} from '../../editor/inline-embed';
 import {annotationText} from '../../editor/annotation';
@@ -40,7 +40,7 @@ import {externalEmbedSource,externalLinkSource} from '../../media/external-embed
 // Reviewed JUYU adapters: BlockNote renders the main document. These four
 // preserve authorized references, custom inline data and interactive data
 // tables for stored content that has no equivalent Fumadocs component.
-import {StructuredInline} from '../reader-support/StructuredInline';
+import {PlainReaderText,StructuredInline} from '../reader-support/StructuredInline';
 import {InlineAnnotation} from '../reader-support/InlineAnnotation';
 import {ArticleReferenceProvider,useAuthorizedReference,useReaderLocale} from '../reader-support/ArticleReferenceContext';
 import {TableExplorer} from '../reader-support/TableExplorer';
@@ -125,7 +125,7 @@ const OfficialFumadocsLink=defaultMdxComponents.a;
 
 const fumadocsHeading=createReactBlockSpec(createHeadingBlockConfig,{render:({block,contentRef})=>{
  const as=`h${block.props.level}` as 'h1'|'h2'|'h3'|'h4'|'h5'|'h6';
- return <Heading as={as} id={block.id}><span ref={contentRef}/></Heading>;
+ return <Heading as={as} id={block.id}><span ref={contentRef} style={{whiteSpace:'pre-wrap'}}/></Heading>;
 }});
 
 const supportedCodeLanguages:Record<string,{name:string}>={text:{name:'纯文本'},javascript:{name:'JavaScript'},typescript:{name:'TypeScript'},json:{name:'JSON'},html:{name:'HTML'},css:{name:'CSS'},python:{name:'Python'},sql:{name:'SQL'},bash:{name:'Shell'},yaml:{name:'YAML'},markdown:{name:'Markdown'}};
@@ -163,7 +163,7 @@ function FumadocsHint({hint,blockId}:{hint:PreviewHint;blockId:string}){
  if(!hasVisibleTitle&&!hint.body.trim()&&!hasReadableChildren)return null;
  const type=hint.style==='danger'?'error':hint.style;
  return <Callout data-fumadocs-callout={blockId} type={type} title={hasVisibleTitle?hint.title:undefined} icon={hint.iconKey?<ReaderIcon icon={hint.iconKey} size={20}/>:undefined}>
-  {hint.body&&<p>{hint.body}</p>}
+  {hint.body&&<p><PlainReaderText text={hint.body}/></p>}
   {hint.readerChildren?.length?<PublishedBlockNoteStatic blocks={hint.readerChildren} locale={hint.readerLocale??'zh-CN'}/>:null}
  </Callout>;
 }
@@ -194,7 +194,7 @@ function FumadocsTabs({tabs,blockId}:{tabs:PreviewTabs;blockId:string}){
   })}</TabsList>
   {tabs.tabs.map(tab=>{
    const body=decodeTabBody(tab.body);
-   return <TabsContent key={tab.id} value={tab.id}>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:<p>{tab.body}</p>}</TabsContent>;
+   return <TabsContent key={tab.id} value={tab.id}>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:<p><PlainReaderText text={tab.body}/></p>}</TabsContent>;
   })}
  </Tabs>;
 }
@@ -224,7 +224,7 @@ function FumadocsAccordion({accordion,blockId}:{accordion:PreviewAccordion;block
  if(!items.length)return null;
  return <div data-fumadocs-accordion={blockId}><Accordions type="single">{items.map((item,index)=>{
   const body=decodeTabBody(item.body),id=`${blockId}-${item.id}`;
-  return <Accordion key={item.id} id={id} value={id} title={label(item.title,index)}>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:item.body?<p>{item.body}</p>:null}</Accordion>;
+  return <Accordion key={item.id} id={id} value={id} title={label(item.title,index)}>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:item.body?<p><PlainReaderText text={item.body}/></p>:null}</Accordion>;
  })}</Accordions></div>;
 }
 
@@ -247,7 +247,7 @@ function FumadocsSteps({steps,blockId}:{steps:PreviewSteps;blockId:string}){
  const label=(title:string,index:number)=>title.trim()||(locale==='en'?`Step ${index+1}`:`步骤 ${index+1}`);
  return <section data-fumadocs-steps={blockId} aria-label={locale==='en'?'Steps':'操作步骤'}><Steps>{steps.steps.map((step,index)=>{
   const body=decodeTabBody(step.body);
-  return <Step key={step.id}><h3>{label(step.title,index)}</h3>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:<p>{step.body}</p>}</Step>;
+  return <Step key={step.id}><h3>{label(step.title,index)}</h3>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:<p><PlainReaderText text={step.body}/></p>}</Step>;
  })}</Steps></section>;
 }
 
@@ -270,7 +270,7 @@ function FumadocsColumns({columns,blockId}:{columns:PreviewColumns;blockId:strin
  const label=(title:string,index:number)=>title.trim()||(locale==='en'?`Column ${index+1}`:`第 ${index+1} 栏`);
  return <section className="fumadocs-reader-columns not-prose" data-fumadocs-columns={blockId} data-column-count={columns.columns.length} aria-label={locale==='en'?'Column layout':'分栏内容'}>{columns.columns.map((column,index)=>{
   const body=decodeTabBody(column.body);
-  return <article key={column.id}><h3>{label(column.title,index)}</h3>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:column.body?<p>{column.body}</p>:null}</article>;
+  return <article key={column.id}><h3>{label(column.title,index)}</h3>{body?<PublishedBlockNoteStatic blocks={body} locale={locale}/>:column.body?<p><PlainReaderText text={column.body}/></p>:null}</article>;
  })}</section>;
 }
 
@@ -505,7 +505,7 @@ function FumadocsExternalEmbed({embed,blockId}:{embed:Extract<MediaBlock,{type:'
 }
 
 function FumadocsStructuredInline({content,locale}:{content:EditorInline[];locale:ReaderLocale}){
- return <>{content.map((item,index)=>{
+ return <>{displayInlineLines(content).map((item,index)=>{
   if(item.type==='text')return <StructuredInline key={index} content={[item]} locale={locale}/>;
   const label=inlineText(item.content),embed=inlineEmbed(item.href),note=annotationText(item.href);
   if(note)return <InlineAnnotation key={index} note={note}><StructuredInline content={item.content} locale={locale}/></InlineAnnotation>;
@@ -519,7 +519,7 @@ function FumadocsStructuredInline({content,locale}:{content:EditorInline[];local
    return <ImageZoom key={index} src={src} alt={alt} zoomInProps={{src,alt}} rmiz={{children:null,a11yNameButtonZoom:locale==='en'?'Expand inline image':'放大行内图片',a11yNameButtonUnzoom:locale==='en'?'Minimize inline image':'关闭行内图片'}}><img className="inline-reader-image" data-fumadocs-inline-image="" src={src} alt={alt} loading="lazy"/></ImageZoom>;
   }
   return <OfficialFumadocsLink key={index} data-fumadocs-inline-link="" href={item.href}><StructuredInline content={item.content} locale={locale}/></OfficialFumadocsLink>;
- })}</>;
+ })}{hasTrailingLineBreak(content)&&<br data-reader-trailing-break=""/>}</>;
 }
 
 const juyuBlock=createReactBlockSpec({
@@ -580,20 +580,20 @@ const juyuInline=createReactInlineContentSpec({type:'juyuInline',propSchema:{kin
 });
 
 const fumadocsLink=createReactInlineContentSpec({type:'fumadocsLink',propSchema:{href:{default:''}},content:'styled'}, {
- render:({inlineContent,contentRef})=><OfficialFumadocsLink data-fumadocs-inline-link="" href={inlineContent.props.href}><span ref={contentRef}/></OfficialFumadocsLink>,
+ render:({inlineContent,contentRef})=><OfficialFumadocsLink data-fumadocs-inline-link="" href={inlineContent.props.href}><span ref={contentRef} style={{whiteSpace:'pre-wrap'}}/></OfficialFumadocsLink>,
  toExternalHTML:({inlineContent,contentRef})=>{
   const external=/^\w+:|^\/\//.test(inlineContent.props.href);
-  return <a data-fumadocs-inline-link="" href={inlineContent.props.href} {...(external?{target:'_blank',rel:'noreferrer noopener'}:{})}><span ref={contentRef}/></a>;
+  return <a data-fumadocs-inline-link="" href={inlineContent.props.href} {...(external?{target:'_blank',rel:'noreferrer noopener'}:{})}><span ref={contentRef} style={{whiteSpace:'pre-wrap'}}/></a>;
  },
 });
 
 const fumadocsAnnotation=createReactInlineContentSpec({type:'fumadocsAnnotation',propSchema:{note:{default:''}},content:'styled'}, {
- render:({inlineContent,contentRef})=><InlineAnnotation note={inlineContent.props.note}><span ref={contentRef}/></InlineAnnotation>,
- toExternalHTML:({contentRef})=><span ref={contentRef}/>,
+ render:({inlineContent,contentRef})=><InlineAnnotation note={inlineContent.props.note}><span ref={contentRef} style={{whiteSpace:'pre-wrap'}}/></InlineAnnotation>,
+ toExternalHTML:({contentRef})=><span ref={contentRef} style={{whiteSpace:'pre-wrap'}}/>,
 });
 
 function toFumadocsInline(content:EditorInline[]){
- return content.map(item=>{
+ return displayInlineLines(content).map(item=>{
   if(item.type==='text')return item;
   const embed=inlineEmbed(item.href);
   if(embed)return {type:'juyuInline' as const,props:{kind:embed.type,value:embed.type==='icon'?embed.icon:embed.type==='math'?embed.source:embed.assetId,label:inlineText(item.content)}};

@@ -1,7 +1,7 @@
 import {createExtension,defaultBlockSpecs} from '@blocknote/core';
 import {Plugin,PluginKey} from '@tiptap/pm/state';
 import {Decoration,DecorationSet} from '@tiptap/pm/view';
-import {isBlankParagraph} from '../fumadocs/paragraphs';
+import {hasTrailingLineBreak,isBlankParagraph} from '../fumadocs/paragraphs';
 import type {EditorBlock} from './document';
 
 // Presentation-only decorations follow document changes without changing saved
@@ -25,13 +25,20 @@ export const paragraphLineSpec={...nativeParagraph,extensions:[...(nativeParagra
 // Full HTML export does not execute ProseMirror decorations. Apply the same
 // presentation marker to the detached export, never to stored article data.
 export function exportedParagraphLines(html:string,blocks:EditorBlock[]):string{
- const blankIds=new Set<string>();
- const visit=(nodes:EditorBlock[])=>{for(const block of nodes){if(isBlankParagraph(block))blankIds.add(block.id);visit(block.children);}};
+ const byId=new Map<string,EditorBlock>();
+ const visit=(nodes:EditorBlock[])=>{for(const block of nodes){byId.set(block.id,block);visit(block.children);}};
  visit(blocks);
  const root=document.createElement('div');root.innerHTML=html;
- for(const paragraph of root.querySelectorAll<HTMLElement>('.bn-block-content[data-content-type="paragraph"]')){
-  const id=paragraph.closest('[data-id]')?.getAttribute('data-id');
-  if(id&&blankIds.has(id))paragraph.setAttribute('data-reader-empty-paragraph','');
+ for(const container of root.querySelectorAll<HTMLElement>('.bn-block-content')){
+  const id=container.closest('[data-id]')?.getAttribute('data-id');
+  const block=id?byId.get(id):undefined;
+  if(!block)continue;
+  if(isBlankParagraph(block))container.setAttribute('data-reader-empty-paragraph','');
+  if(block.type==='codeBlock'||!('content' in block)||!Array.isArray(block.content)||!hasTrailingLineBreak(block.content))continue;
+  const inline=container.querySelector('.bn-inline-content');
+  if(inline&&!inline.querySelector('[data-reader-trailing-break]')){
+   const line=document.createElement('br');line.setAttribute('data-reader-trailing-break','');inline.append(line);
+  }
  }
  return root.innerHTML;
 }
