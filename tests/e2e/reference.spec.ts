@@ -14,8 +14,8 @@ const richBlock=normalizeEditorBlocks([{id:'rich',type:'table',props:{textColor:
 if(richBlock.type!=='table')throw Error('Invalid rich fixture');
 const richTable=nativeReferenceTable(richBlock);
 
-async function mount(page:Page,options:{admin?:boolean;state?:'ready'|'denied'|'unavailable';detailState?:'ready'|'idle'|'unavailable';noTables?:boolean;empty?:boolean;rich?:boolean;analyticsEnabled?:boolean}={}){
- const data={analyticsEnabled:options.analyticsEnabled,state:options.state??'ready',detailState:options.detailState??'ready',data:{items:options.empty?[]:[detail],total:options.empty?0:1,page:1,pages:1,canEdit:options.admin??false},detail:{...detail,tables:options.noTables?[]:options.rich?[richTable]:detail.tables}};
+async function mount(page:Page,options:{whitespace?:boolean;admin?:boolean;state?:'ready'|'denied'|'unavailable';detailState?:'ready'|'idle'|'unavailable';noTables?:boolean;empty?:boolean;rich?:boolean;analyticsEnabled?:boolean}={}){
+ const data={analyticsEnabled:options.analyticsEnabled,state:options.state??'ready',detailState:options.detailState??'ready',data:{items:options.empty?[]:[detail],total:options.empty?0:1,page:1,pages:1,canEdit:options.admin??false},detail:{...detail,tables:options.whitespace?[{id:'lines',headers:['规则'],rows:[['whitespace-base'],['whitespace-one\n'],['whitespace-two\n\n'],['whitespace-crlf\r\n'],['whitespace-single X Y'],['whitespace-double X  Y']]},{id:'header-base',headers:['header-base'],rows:[['same']]},{id:'header-one',headers:['header-one\n'],rows:[['same']]}]:options.noTables?[]:options.rich?[richTable]:detail.tables}};
  await page.route('**/__reference_fixture',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${bundle.css}</style></head><body><header>Reference · 本地测试样例（非真实业务资料）</header><main id="main-content" class="editor-main search-main"><div id="reference"></div></main><script id="data" type="application/json">${JSON.stringify(data).replace(/</g,'\\u003c')}</script><script>${bundle.script.replace(/<\/script/gi,'<\\/script')}</script></body></html>`}));await page.goto('/__reference_fixture');await expect(page.getByRole('heading',{name:'速查资料',exact:true})).toBeVisible();
 }
 test('formal tables filter Chinese keywords by column and paginate without editing or leaking markup',async({page},info)=>{
@@ -89,4 +89,17 @@ test('only the visible published Reference detail records opens and time',async(
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
  await expect.poll(()=>events.find(e=>e.kind==='view_time')).toMatchObject({documentId:detail.id,revision:detail.revision,viewId:events[0].eventId});
  expect(events.filter(e=>e.kind==='view')).toHaveLength(1);
+});
+
+test('legacy Reference tables retain authored terminal lines and spaces without changing filter values',async({page})=>{
+ await mount(page,{whitespace:true});
+ const table=page.getByRole('region',{name:'速查表 1',exact:true});
+ const metrics=async(name:string)=>table.getByRole('cell').filter({hasText:name}).evaluate(element=>{const style=getComputedStyle(element);return {height:element.getBoundingClientRect().height,lineHeight:parseFloat(style.lineHeight)};});
+ const base=await metrics('whitespace-base');
+ for(const [name,lines] of [['one',1],['two',2],['crlf',1]] as const)expect((await metrics(`whitespace-${name}`)).height-base.height,`${name} literal line count`).toBeCloseTo(base.lineHeight*lines,0);
+ const space=async(name:string)=>table.getByRole('cell').filter({hasText:name}).evaluate(element=>{const node=element.querySelector('span')?.firstChild??element.firstChild;const match=/X( +)Y/.exec(node?.textContent??'');if(!node||!match)throw Error('Missing literal spaces');const range=document.createRange();range.setStart(node,match.index+1);range.setEnd(node,match.index+1+match[1].length);return range.getBoundingClientRect().width;});
+ expect(await space('whitespace-double')).toBeGreaterThan((await space('whitespace-single'))*1.8);
+ const a=page.getByRole('region',{name:'速查表 2',exact:true}).getByRole('columnheader',{name:'header-base',exact:true}),b=page.getByRole('region',{name:'速查表 3',exact:true}).getByRole('columnheader',{name:'header-one',exact:true});
+ const header=await a.evaluate(element=>({height:element.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(element).lineHeight)}));expect((await b.boundingBox())!.height-header.height).toBeCloseTo(header.lineHeight,0);
+ await table.getByRole('textbox',{name:'筛选表格',exact:true}).fill('whitespace-one');await expect(table.getByRole('status')).toContainText('符合 1 行');expect(await table.getByRole('cell').textContent()).toBe('whitespace-one\n');
 });
