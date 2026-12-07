@@ -5,7 +5,7 @@ test.beforeAll(async()=>{fixture=await activityPreview();});
 test.afterAll(async()=>{await fixture?.close();});
 const open=async(page:import('@playwright/test').Page,who='super')=>{await page.goto(fixture.origin+'/__fixture/as/'+who);await expect(page.getByRole('heading',{name:'操作记录',exact:true})).toBeVisible();await expect(page.locator('ol[aria-label="操作记录列表"] > li')).toHaveCount(8);};
 test('original source interactions: details, copy, filters, load more, CSV, themes and live content-only timeline',async({page},info)=>{
- await open(page);const rows=page.locator('ol[aria-label="操作记录列表"] > li');
+ await open(page);const rows=page.locator('ol[aria-label="操作记录列表"] > li');await expect(page.getByRole('button',{name:/^文档/})).toHaveCSS('border-radius','9999px');
  await rows.first().getByRole('button').first().click();await expect(page.getByRole('region').filter({hasText:'记录编号'}).first()).toBeVisible();await page.getByRole('button',{name:'复制记录编号',exact:true}).click();
  await page.getByRole('button',{name:/还有 \d+ 条/}).click();await expect(rows).toHaveCount(12);
  await page.getByPlaceholder('搜索人员、资料、页面或 IP').fill('不存在的测试资料');await expect(page.getByText('没有匹配的操作记录',{exact:true})).toBeVisible();await page.getByRole('button',{name:'清除筛选',exact:true}).click();await expect(rows).toHaveCount(8);

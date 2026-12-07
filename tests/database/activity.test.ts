@@ -28,6 +28,12 @@ test('ordinary Admin and employees cannot read logs or access rows directly',asy
  for(const v of [admin,staff]){await assert.rejects(db.run(v,c=>readActivity(c,query()),true),/FORBIDDEN/);assert.equal((await db.run(v,c=>c.query('SELECT * FROM juyu.activity_sessions'),true)).rows.length,0);}
  await assert.rejects(db.run(null,c=>readActivity(c,query())),/FORBIDDEN/);
 });
+test('activity read authorization is planned once per statement rather than once per historical row',async()=>{
+ for(const table of ['activity_operations','activity_sessions','activity_visits']){
+  const result=await db.run(root,c=>c.query(`EXPLAIN (FORMAT JSON,COSTS OFF) SELECT count(*) FROM juyu.${table}`),true);
+  assert.match(JSON.stringify(result.rows),/InitPlan/,table+' must not recheck the same session for every row');
+ }
+});
 test('session confirmation is deduplicated and cannot cross employee identities',async()=>{
  const session='a'.repeat(64);for(let i=0;i<2;i++)await recordSession(issuer,{key:session,memberId:staff.id,createdAt:new Date().toISOString(),result:'success',ip:null,client:'Test browser'});
  const p=await db.run(root,c=>readActivity(c,query('view=logins&employee=staff')),true);assert.equal(p.total,1);assert.equal(p.updates.length,0);await assert.rejects(db.run(staff,c=>recordSession(c,{key:'9'.repeat(64),memberId:staff.id,createdAt:new Date().toISOString(),result:'success',ip:null,client:null})),{code:'42501'});

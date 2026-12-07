@@ -75,7 +75,7 @@ test('upgrade fixes existing direct-publication drafts without modifying data an
  const {draft}=await h.workingDraft('super_admin');
  const before=await h.repo.getForManagement(draft.id,h.author);
  await assert.rejects(h.service(h.author).discardDraft(draft.id,{expectedSequence:draft.sequence}),/INVALID_STATE/);
- assert.deepEqual(await migrate(h.fixture.pool),['0058_discard_direct_publication','0059_restore_discarded_revision', '0060_activity']);
+ assert.deepEqual(await migrate(h.fixture.pool),['0058_discard_direct_publication','0059_restore_discarded_revision', '0060_activity', '0061_activity_read_policy']);
  assert.deepEqual(await h.repo.getForManagement(draft.id,h.author),before,'installing the function never discards a draft');
  assert.deepEqual(await migrate(h.fixture.pool),[]);
  assert.equal((await h.service(h.author).discardDraft(draft.id,{expectedSequence:draft.sequence})).status,'published');
