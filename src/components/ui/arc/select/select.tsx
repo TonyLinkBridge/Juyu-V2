@@ -13,12 +13,13 @@ export interface SelectProps extends Omit<ComponentPropsWithoutRef<typeof Select
   placeholder?: string;
   id?: string;
   className?: string;
+  portalClassName?: string;
   options: { value: string; label: string; disabled?: boolean }[];
 }
 
 /** Adapted from https://uiarc.dev/r/select.json; JUYU portal theme and lightweight motion. */
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
-  { label, description, placeholder = "Select an option", options, id, className, disabled, onValueChange, ...rootProps },
+  { label, description, placeholder = "Select an option", options, id, className, portalClassName, disabled, onValueChange, ...rootProps },
   ref,
 ) {
   const generatedId = useId();
@@ -48,7 +49,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
             <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
-        <SelectPrimitive.Portal><ArcScope>
+        <SelectPrimitive.Portal><ArcScope className={portalClassName}>
           <SelectPrimitive.Content className={styles.content} position="popper" sideOffset={4} collisionPadding={12}>
             <SelectPrimitive.ScrollUpButton className={styles.scrollButton}>
               <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />

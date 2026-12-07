@@ -24,6 +24,6 @@ export async function discardDatabase(legacy=false){
   d=await repo.execute(d.id,{type:'edit',title:`测试草稿 · ${mode}`,body:'未发布测试修改',audience:'staff'},author,{expectedSequence:d.sequence});
   return {published,draft:d};
  }
- return {fixture,db,repo,author,reviewer,superAdmin,staff,service,workingDraft,close:async()=>{await runtime.end();await issuer.end();await fixture.close();}};
+ return {fixture,db,repo,issuer,author,reviewer,superAdmin,staff,service,workingDraft,close:async()=>{await runtime.end();await issuer.end();await fixture.close();}};
  }catch(error){await fixture.close();throw error;}
 }
