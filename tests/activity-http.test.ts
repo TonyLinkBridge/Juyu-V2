@@ -1,8 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {activityResponse,activityInput,activityCsv} from '../src/server/activity/http.ts';
+import {activityEnabled} from '../src/config/activity.ts';
+test('activity activation is explicit and does not treat false-like strings as enabled',()=>{
+ for(const value of [undefined,'','false','0','TRUE'])assert.equal(activityEnabled({JUYU_ACTIVITY_ENABLED:value}),false);
+ assert.equal(activityEnabled({JUYU_ACTIVITY_ENABLED:'true'}),true);
+});
+test('disabled activity refuses requests before invoking authentication or database work',async()=>{
+ let called=false;const previous=process.env.JUYU_ACTIVITY_ENABLED;delete process.env.JUYU_ACTIVITY_ENABLED;
+ try{const response=await activityResponse(async()=>{called=true;return {private:true};});assert.equal(response.status,503);assert.deepEqual(await response.json(),{error:'ACTIVITY_UNAVAILABLE'});assert.equal(called,false);assert.equal(response.headers.get('Cache-Control'),'private, no-store');}
+ finally{if(previous===undefined)delete process.env.JUYU_ACTIVITY_ENABLED;else process.env.JUYU_ACTIVITY_ENABLED=previous;}
+});
 test('activity failures do not leak vendor messages and responses are private',async()=>{
- for(const [message,status] of [['UNAUTHENTICATED',401],['FORBIDDEN',403],['INVALID_INPUT',400],['CONFLICT',409],['database password=private',503]] as const){const r=await activityResponse(async()=>{throw Error(message);});assert.equal(r.status,status);assert.equal(r.headers.get('Cache-Control'),'private, no-store');assert.ok(!(await r.text()).includes('private'));}
+ for(const [message,status] of [['UNAUTHENTICATED',401],['FORBIDDEN',403],['INVALID_INPUT',400],['CONFLICT',409],['database password=private',503]] as const){const r=await activityResponse(async()=>{throw Error(message);},true);assert.equal(r.status,status);assert.equal(r.headers.get('Cache-Control'),'private, no-store');assert.ok(!(await r.text()).includes('private'));}
 });
 test('visit writes reject foreign origins and unexpected payload sizes',async()=>{
  const old=process.env.APP_ORIGIN;process.env.APP_ORIGIN='http://127.0.0.1:3226';
